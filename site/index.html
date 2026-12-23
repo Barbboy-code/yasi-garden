@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090711">
+<title>باغ یاسی</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#080610;color:#fff;font-family:Tahoma,Arial,sans-serif}body{overflow:hidden}main{height:100%;height:100dvh;display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 40%,#1d122c,#080610 70%)}video{width:100%;height:100%;object-fit:contain;display:block;position:absolute;inset:0}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,#080611dd,#10071d35 62%,#08061144);padding:24px;text-align:center}.intro{background:#100b1dbd;backdrop-filter:blur(10px);border:1px solid #ffffff26;border-radius:26px;padding:32px 28px;max-width:340px;box-shadow:0 12px 70px #0007}.intro h1{font-size:27px;font-weight:500;margin:0 0 10px}.intro p{font-size:14px;line-height:1.9;color:#eee0f6;margin:0 0 22px}.start{background:#f3e5ff;color:#241133;font-size:15px;font-weight:bold;border:0;border-radius:999px;padding:15px 25px;cursor:pointer}.controls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));right:0;left:0;display:flex;justify-content:center;gap:8px;direction:rtl;padding:0 10px}.controls button{font:inherit;font-size:12px;border:1px solid #ffffff38;background:#100c1dc7;color:#fff;border-radius:999px;padding:10px 15px;cursor:pointer;backdrop-filter:blur(6px)}button:focus-visible{outline:2px solid #e8caff;outline-offset:3px}[hidden]{display:none!important}.status{position:absolute;top:max(18px,env(safe-area-inset-top));left:15px;right:15px;text-align:center;font-size:13px;background:#100c1de0;border-radius:12px;padding:12px;line-height:1.7}.note{font-size:12px!important;margin:12px 0 0!important;min-height:1.5em}
+</style>
+</head>
+<body><main id="stage">
+<video id="garden" src="garden.mp4" poster="poster.jpg" preload="auto" playsinline muted loop aria-label="انیمیشن باغ یاسی"></video>
+<audio id="music" src="music.mp3" preload="metadata" loop></audio>
+<div class="overlay" id="gate"><div class="intro"><h1>برای خاله یاسی عزیزم</h1><p>یه باغ پر از دوستت دارم، برای تو.</p><button class="start" id="start">ورود به باغ ♡</button><p class="note" id="loading" aria-live="polite">با صدا تماشا کن</p></div></div>
+<div id="status" class="status" role="status" hidden></div>
+<div class="controls" id="controls" hidden><button id="pause">توقف</button><button id="sound">قطع صدا</button><button id="restart">از اول</button><button id="fullscreen">تمام‌صفحه</button></div>
+</main>
+<script>
+'use strict';
+const v=document.getElementById('garden'), a=document.getElementById('music'), gate=document.getElementById('gate'), controls=document.getElementById('controls'), start=document.getElementById('start'), loading=document.getElementById('loading'), status=document.getElementById('status'), pause=document.getElementById('pause'), sound=document.getElementById('sound'), full=document.getElementById('fullscreen');
+let started=false, soundEnabled=true, audioFailed=false, playing=false;
+a.volume=.75;
+function tell(msg){status.textContent=msg;status.hidden=!msg;}
+function refresh(){pause.textContent=playing?'توقف':'ادامه';sound.textContent=soundEnabled&&!a.muted?'قطع صدا':'پخش آهنگ';sound.setAttribute('aria-pressed',String(soundEnabled&&!a.muted));}
+function startAudio(){if(!soundEnabled)return Promise.resolve();a.muted=false;return a.play().then(()=>{audioFailed=false;}).catch(()=>{audioFailed=true;soundEnabled=false;refresh();tell('آهنگ قابل پخش نیست؛ فایل music.mp3 را بررسی کن یا دکمه پخش آهنگ را بزن.');});}
+start.addEventListener('click',()=>{
+ start.disabled=true;loading.textContent='در حال باز کردن باغ…';soundEnabled=true;
+ // Both play() calls are issued within the same user gesture for Safari/iOS.
+ const vp=v.play();const ap=startAudio();
+ vp.then(()=>{started=true;playing=true;gate.hidden=true;controls.hidden=false;refresh();}).catch(()=>{a.pause();start.disabled=false;loading.textContent='ویدئو باز نشد. فایل garden.mp4 یا اتصال اینترنت را بررسی کن.';});
+ ap.then(()=>{if(started&&!audioFailed)tell('');});
+});
+pause.addEventListener('click',()=>{if(playing){v.pause();a.pause();playing=false;refresh();}else{const vp=v.play();startAudio();vp.then(()=>{playing=true;refresh();}).catch(()=>tell('ویدئو هنوز آماده نیست.'));}});
+sound.addEventListener('click',()=>{if(soundEnabled){soundEnabled=false;a.pause();tell('');}else{soundEnabled=true;if(playing)startAudio();}refresh();});
+document.getElementById('restart').addEventListener('click',()=>{v.currentTime=0;a.currentTime=0;const vp=v.play();startAudio();vp.then(()=>{playing=true;refresh();}).catch(()=>tell('ویدئو هنوز آماده نیست.'));});
+full.addEventListener('click',()=>{if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}else if(document.getElementById('stage').requestFullscreen){document.getElementById('stage').requestFullscreen().catch(()=>tell('تمام‌صفحه در این مرورگر در دسترس نیست.'));}else if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();}else tell('تمام‌صفحه در این مرورگر در دسترس نیست.');});
+v.addEventListener('waiting',()=>{if(started&&playing){a.pause();tell('در حال بارگیری ویدئو…');}});
+v.addEventListener('playing',()=>{if(started&&playing){if(soundEnabled&&a.paused)startAudio();if(!audioFailed)tell('');}});
+v.addEventListener('error',()=>{a.pause();if(started)tell('ویدئو در دسترس نیست.');else loading.textContent='فایل garden.mp4 هنوز ساخته نشده یا در دسترس نیست.';});
+a.addEventListener('error',()=>{audioFailed=true;if(started){soundEnabled=false;refresh();tell('فایل آهنگ در دسترس نیست.');}});
+</script></body></html>
